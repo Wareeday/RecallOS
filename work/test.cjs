@@ -67,6 +67,31 @@ const open=async(p)=>{p.on('pageerror',console.log);p.setDefaultTimeout(2000);aw
    await edited.close();
   }
 
+  // Imported notes keep their real date: a future timestamp is not "Just now", an older year
+  // includes the year, and "This week" stops at now instead of including future timestamps.
+  const dated=await b.newContext(),dp=await dated.newPage();await open(dp);
+  const year=new Date().getFullYear(),future=Date.UTC(year+1,0,15,12),past=Date.UTC(year-1,5,10,12);
+  const datedNotes=[{t:'Future sample',b:'A fictional note dated next year.',c:0,time:future},
+   {t:'Last year sample',b:'A fictional note dated last year.',c:0,time:past},
+   {t:'Today sample',b:'A fictional note dated now.',c:0,time:Date.now()}];
+  const datedMessage=dp.waitForEvent('dialog').then(async dialog=>{const message=dialog.message();await dialog.accept();return message});
+  await dp.setInputFiles('#upload',{name:'fictional-dates.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(datedNotes))});
+  assert.equal(await datedMessage,'3 memories imported · 0 duplicates skipped');
+  await dp.fill('#q','This week');await dp.press('#q','Enter');
+  const weekGrid=await dp.innerText('#grid');
+  assert(weekGrid.includes('Today sample'),'a note dated now belongs to This week');
+  assert(!weekGrid.includes('Future sample'),'a future-dated note is outside This week');
+  assert(!weekGrid.includes('Last year sample'),'a note from last year is outside This week');
+  await dp.fill('#q','');await dp.click('#view');
+  const card=title=>dp.locator('article',{hasText:title});
+  const futureLabel=new Date(future).toLocaleDateString('en',{month:'short',day:'numeric',year:'numeric'});
+  const pastLabel=new Date(past).toLocaleDateString('en',{month:'short',day:'numeric',year:'numeric'});
+  assert(!(await card('Future sample').innerText()).includes('Just now'),'a future date is not Just now');
+  assert((await card('Future sample').innerText()).includes(futureLabel),'a future date shows its real date');
+  assert((await card('Last year sample').innerText()).includes(pastLabel),'a date from last year includes the year');
+  assert((await card('Today sample').innerText()).includes('Just now'),'a note dated now still reads Just now');
+  await dated.close();
+
   // Two tabs share one profile. Keep B's editor open while A saves so B writes from a stale snapshot.
   let ctx=await b.newContext(),a=await ctx.newPage(),c=await ctx.newPage();
   await open(a);await open(c);

@@ -122,14 +122,17 @@ q.oninput=()=>{
 }
 onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();go(0);q.focus()}if(e.key==='Escape')closeSide()}
 function words(s){return s.toLowerCase().match(/[\p{L}\d]+/gu)?.filter(x=>!('what when where did do we the a my about is was for i in are to of on me show you'.split(' ').includes(x))).map(x=>x.replace(/s$/,''))||[]}
-function age(t){let m=Math.floor((Date.now()-t)/60000);return m<1?'Just now':m<60?m+' min ago':m<1440?Math.floor(m/60)+' hr ago':new Date(t).toLocaleDateString('en',{month:'short',day:'numeric'})}
+function dateLabel(t){let d=new Date(t),o={month:'short',day:'numeric'};if(d.getFullYear()!==new Date().getFullYear())o.year='numeric';return d.toLocaleDateString('en',o)}
+function age(t){let m=Math.floor((Date.now()-t)/60000);return m<0?dateLabel(t):m<1?'Just now':m<60?m+' min ago':m<1440?Math.floor(m/60)+' hr ago':dateLabel(t)}
 function render(){
 page.textContent=pages[mode];hero.hidden=!!mode;view.hidden=!!mode||!!query||dirty
 nav.innerHTML=groups.innerHTML=''
 pages.forEach((x,i)=>(i<3?nav:groups).innerHTML+='<button class="'+(mode===i?'active':'')+'" onclick="go('+i+')">'+(i<3?icons[['house','layers','star'][i]]:'<i style="background:'+colors[i-3]+'"></i>')+x+'</button>')
 heading.textContent=dirty?'Press Enter to search':query?'Search results':mode?pages[mode]:'Recent memories'
+// "This week" is the span from Monday 00:00 up to now; an imported note with a future
+// timestamp is outside that span, so the upper bound keeps it out of the results.
 let keys=words(query),week=query.toLowerCase()==='this week',start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-(start.getDay()+6)%7)
-let list=data.map((d,i)=>{let tokens=words(d.t+' '+d.b+' '+cats[d.c]);return {d,i,s:week?+(d.time>=start):(scores[i]>=0.29?scores[i]*3:0)+keys.reduce((n,k)=>n+tokens.filter(w=>w===k).length,0)}}).filter(({d,s})=>query?s:mode===2?d.f:mode<2||d.c===mode-3).sort((a,b)=>b.s-a.s||b.d.time-a.d.time)
+let list=data.map((d,i)=>{let tokens=words(d.t+' '+d.b+' '+cats[d.c]);return {d,i,s:week?+(d.time>=start&&d.time<=Date.now()):(scores[i]>=0.29?scores[i]*3:0)+keys.reduce((n,k)=>n+tokens.filter(w=>w===k).length,0)}}).filter(({d,s})=>query?s:mode===2?d.f:mode<2||d.c===mode-3).sort((a,b)=>b.s-a.s||b.d.time-a.d.time)
 answer.innerHTML=!dirty&&query&&list.length&&!week?'<label>Best match · '+esc(list[0].d.t)+'</label><p>'+esc(list[0].d.b)+'</p>':''
 grid.innerHTML=dirty?'<p>Press Enter to search.</p>':list.slice(0,view.hidden?Infinity:6).map(({d,i})=>`<article tabindex="0" onkeydown="if(event.target===this&&event.key==='Enter')edit(${i})" onclick="edit(${i})"><div class=row>${icons[types[d.c]].replace('<svg','<svg style="color:'+colors[d.c]+'"')}${age(d.time)}<button aria-label="Toggle favorite" style="color:${d.f?'#ffac55':''}" onclick="event.stopPropagation();data[${i}].f=!data[${i}].f;persist();render()">${icons.star.replace('fill="none"',d.f?'fill="currentColor"':'fill="none"')}</button></div><h3>${esc(d.t)}</h3><p>${esc(d.b)}</p><label><i style="background:${colors[d.c]}"></i> ${cats[d.c]}</label></article>`).join('')||'<p>No memories found.</p>'
 }
