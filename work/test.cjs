@@ -67,6 +67,40 @@ const open=async(p)=>{p.on('pageerror',console.log);p.setDefaultTimeout(2000);aw
    await edited.close();
   }
 
+  // Editor labels, Space/Enter on cards, star keyboard behavior, and focus return on close.
+  for(const width of [1280,375]){
+   const a11y=await b.newPage({viewport:{width,height:760}});
+   await open(a11y);
+   assert.equal(await a11y.locator('label[for="nameBox"]').count(),1);
+   assert.equal(await a11y.locator('label[for="bodyBox"]').count(),1);
+   assert.equal(await a11y.locator('label[for="category"]').count(),1);
+   if(width<800)await a11y.click('#menu');
+   await a11y.click('#newBtn');
+   assert.equal(await a11y.evaluate(()=>editor.open),true);
+   await a11y.keyboard.press('Escape');
+   assert.equal(await a11y.evaluate(()=>editor.open),false);
+   assert.equal(await a11y.evaluate(()=>document.activeElement.id),width<800?'menu':'newBtn');
+   const card=a11y.locator('article').nth(1);
+   const cardId=await card.getAttribute('data-id');
+   await card.focus();
+   const scrollBefore=await a11y.evaluate(()=>scrollY);
+   await a11y.keyboard.press('Space');
+   assert.equal(await a11y.evaluate(()=>editor.open),true,'Space opens the focused card');
+   assert.equal(await a11y.evaluate(()=>scrollY),scrollBefore,'Space does not scroll the page');
+   await a11y.keyboard.press('Escape');
+   assert.equal(await a11y.evaluate(()=>document.activeElement.getAttribute('data-id')),cardId,'closing editor returns focus to opening card');
+   await card.focus();
+   await a11y.keyboard.press('Enter');
+   assert.equal(await a11y.evaluate(()=>editor.open),true,'Enter still opens the focused card');
+   await a11y.keyboard.press('Escape');
+   const star=card.getByRole('button',{name:'Toggle favorite'});
+   await star.focus();
+   const favBefore=await a11y.evaluate(id=>data.find(d=>d.id===id).f,cardId);
+   await a11y.keyboard.press('Space');
+   assert.equal(await a11y.evaluate(()=>editor.open),false,'Space on star does not open editor');
+   assert.equal(await a11y.evaluate(id=>data.find(d=>d.id===id).f,cardId),!favBefore,'Space on star toggles favorite');
+   await a11y.close();
+  }
   // Two tabs share one profile. Keep B's editor open while A saves so B writes from a stale snapshot.
   let ctx=await b.newContext(),a=await ctx.newPage(),c=await ctx.newPage();
   await open(a);await open(c);
