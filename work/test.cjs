@@ -30,6 +30,153 @@ const open=async(p)=>{p.on('pageerror',console.log);p.setDefaultTimeout(2000);aw
    await imported.close();
   }
 
+  // Favorite toggles must roll back when persistence fails (#17).
+
+  {
+   const favorites=await b.newPage({
+    viewport:{width:1280,height:760}
+   });
+
+   const ordinary={
+    id:'fixture-favorite-1',
+    t:'Fictional meeting',
+    b:'Sample meeting notes.',
+    c:0,
+    time:1700000000000,
+    f:false
+   };
+
+   const starred={
+    id:'fixture-favorite-2',
+    t:'Fictional travel',
+    b:'Sample travel plans.',
+    c:2,
+    time:1700000001000,
+    f:true
+   };
+
+   await favorites.addInitScript(notes=>{
+    if(!localStorage.getItem('recallOS')){
+     localStorage.setItem(
+      'recallOS',
+      JSON.stringify(notes)
+     );
+    }
+   },[ordinary,starred]);
+
+   await open(favorites);
+
+   const first=favorites
+    .locator('article',{hasText:ordinary.t})
+    .getByRole('button',{name:'Toggle favorite'});
+
+   const second=favorites
+    .locator('article',{hasText:starred.t})
+    .getByRole('button',{name:'Toggle favorite'});
+
+   const saved=()=>favorites.evaluate(
+    ()=>JSON.parse(localStorage.getItem('recallOS'))
+   );
+
+   // Force persistence failure.
+
+   await favorites.evaluate(()=>{
+    window.persistAttempts=0;
+
+    window.persist=()=>{
+     window.persistAttempts++;
+     return false;
+    };
+   });
+
+   // Test 1: Failed favorite operation.
+
+   await first.click();
+
+   assert.strictEqual(
+    await first.locator('svg').getAttribute('fill'),
+    'none',
+    'Failed favorite operation must restore the unstarred state'
+   );
+
+   // Test 2: Failed unfavorite operation.
+
+   await second.click();
+
+   assert.strictEqual(
+    await second.locator('svg').getAttribute('fill'),
+    'currentColor',
+    'Failed unfavorite operation must restore the starred state'
+   );
+
+   assert.strictEqual(
+    await favorites.evaluate(()=>window.persistAttempts),
+    2,
+    'Both attempts must invoke persistence'
+   );
+
+   // Test 3: Stored data must remain unchanged.
+
+   assert.deepStrictEqual(
+    await saved(),
+    [ordinary,starred]
+   );
+
+   // Test 4: Favorites list must remain unchanged.
+
+   await favorites.click('#nav button:nth-child(3)');
+
+   assert.equal(
+    await favorites.locator('article').count(),
+    1
+   );
+
+   assert(
+    (await favorites.innerText('#grid')).includes(starred.t)
+   );
+
+   // Reload restores normal persistence.
+
+   await favorites.reload();
+
+   // Test 5: Successful favorite operation.
+
+   await first.click();
+
+   assert.strictEqual(
+    (await saved()).find(d=>d.id===ordinary.id).f,
+    true
+   );
+
+   // Test 6: Successful unfavorite operation.
+
+   await second.click();
+
+   assert.strictEqual(
+    (await saved()).find(d=>d.id===starred.id).f,
+    false
+   );
+
+   // Test 7: Successful changes must survive reload.
+
+   await favorites.reload();
+   await favorites.click('#nav button:nth-child(3)');
+
+   assert.equal(
+    await favorites.locator('article').count(),
+    1
+   );
+
+   assert(
+    (await favorites.innerText('#grid')).includes(ordinary.t)
+   );
+
+   console.log('Favorite rollback regression tests passed');
+
+   await favorites.close();
+  }
+
+
   // Editing a fictional note must not change its age, identity, or sample status.
   for(const width of [1280,375]){
    const edited=await b.newPage({viewport:{width,height:760}});
