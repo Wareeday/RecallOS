@@ -43,6 +43,18 @@ const open=async(p)=>{p.on('pageerror',console.log);p.setDefaultTimeout(2000);aw
    assert.strictEqual(await live.getAttribute('#resultStatus','aria-live'),'polite');
    await live.close();
   }
+  // A failed import must not leave the imported notes in memory.
+  {
+   const failed=await b.newPage();await open(failed);
+   const before=await failed.evaluate(()=>data.length);
+   await failed.evaluate(()=>{persist=()=>false});
+   const message=failed.waitForEvent('dialog').then(async dialog=>{const text=dialog.message();await dialog.accept();return text});
+   await failed.setInputFiles('#upload',{name:'fictional-memories.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([{t:'Never saved',b:'Fictional.',c:0,time:1700000000000}]))});
+   assert((await message).startsWith('Could not import'));
+   assert.strictEqual(await failed.evaluate(()=>data.length),before,'failed import restores the previous notes');
+   assert.strictEqual(await failed.evaluate(()=>data.some(d=>d.t==='Never saved')),false);
+   await failed.close();
+  }
 
   // Editing a fictional note must not change its age, identity, or sample status.
   for(const width of [1280,375]){

@@ -383,7 +383,7 @@ upload.onchange=async()=>{
  const k=importKey(note);if(seen.has(k))continue
  const {t,b,c,time,f,demo}=note
  seen.add(k);added.push({id:uid(),t,b,c,time,f:!!f,demo:!!demo})}
- data=[...added,...data];if(!persist())throw Error();stopAI();go(0)
+ const before=data;data=[...added,...data];if(!persist()){data=before;throw Error()}stopAI();go(0)
  const skipped=arr.length-added.length
  alert(added.length+(added.length===1?' memory imported':' memories imported')+' · '+skipped+(skipped===1?' duplicate skipped':' duplicates skipped'))
  }catch{alert('Could not import. Check the RecallOS JSON file and available browser storage.')}
