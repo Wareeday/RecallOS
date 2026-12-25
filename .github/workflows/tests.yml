@@ -1,0 +1,59 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: work/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: npm ci --prefix work
+
+      - name: Build the app
+        run: python3 work/build.py
+
+      - name: Install the Playwright chromium build
+        run: ./work/node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Point the tests at the Playwright browser
+        run: |
+          browser="$(node -e "console.log(require('./work/node_modules/playwright').chromium.executablePath())")"
+          test -x "$browser"
+          sudo ln -sf "$browser" /usr/bin/chromium
+          test -x /usr/bin/chromium
+
+      - name: Run browser tests
+        run: |
+          python3 -m http.server 3000 --bind 127.0.0.1 --directory docs &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:3000/ > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fs http://127.0.0.1:3000/ > /dev/null
+          node work/test.cjs
+
+      - name: Run semantic search test
+        run: node work/semantic.cjs
