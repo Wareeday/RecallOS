@@ -424,7 +424,7 @@ let keys=words(query),week=query.toLowerCase()==='this week',start=new Date();st
 let list=data.map((d,i)=>{let tokens=words(d.t+' '+d.b+' '+cats[d.c]);return {d,i,s:week?+(d.time>=start&&d.time<=Date.now()):(scores[i]>=0.29?scores[i]*3:0)+keys.reduce((n,k)=>n+tokens.filter(w=>w===k).length,0)}}).filter(({d,s})=>query?s:mode===2?d.f:mode<2||d.c===mode-3).sort((a,b)=>b.s-a.s||b.d.time-a.d.time)
 resultStatus.textContent=dirty||!query?'':list.length?list.length+(list.length===1?' result found':' results found'):'No memories found'
 answer.innerHTML=!dirty&&query&&list.length&&!week?'<label>Best match · '+esc(list[0].d.t)+'</label><p>'+esc(list[0].d.b)+'</p>':''
-grid.innerHTML=dirty?'<p>Press Enter to search.</p>':list.slice(0,view.hidden?Infinity:6).map(({d,i})=>`<article tabindex="0" data-id="${esc(idOf(d))}" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();edit(${i})}" onclick="edit(${i})"><div class=row>${icons[types[d.c]].replace('<svg','<svg style="color:'+colors[d.c]+'"')}${age(d.time)}<button aria-label="Toggle favorite" style="color:${d.f?'#ffac55':''}" onclick="event.stopPropagation();data[${i}].f=!data[${i}].f;persist();render()">${icons.star.replace('fill="none"',d.f?'fill="currentColor"':'fill="none"')}</button></div><h3>${esc(d.t)}</h3><p>${esc(d.b)}</p><label><i style="background:${colors[d.c]}"></i> ${cats[d.c]}</label></article>`).join('')||'<p>No memories found.</p>'
+grid.innerHTML=dirty?'<p>Press Enter to search.</p>':list.slice(0,view.hidden?Infinity:6).map(({d,i})=>`<article tabindex="0" data-id="${esc(idOf(d))}" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();edit(${i})}" onclick="edit(${i})"><div class=row>${icons[types[d.c]].replace('<svg','<svg style="color:'+colors[d.c]+'"')}${age(d.time)}<button aria-label="Toggle favorite" style="color:${d.f?'#ffac55':''}" onclick="event.stopPropagation();const previous=data[${i}].f;data[${i}].f=!previous;if(!persist()){data[${i}].f=previous}render()">${icons.star.replace('fill="none"',d.f?'fill="currentColor"':'fill="none"')}</button></div><h3>${esc(d.t)}</h3><p>${esc(d.b)}</p><label><i style="background:${colors[d.c]}"></i> ${cats[d.c]}</label></article>`).join('')||'<p>No memories found.</p>'
 }
 function edit(i=-1){current=i;let d=data[i];lastCardId=d?idOf(d):null;closeSide();title.textContent=d?'Edit memory':'New memory';nameBox.value=d?.t||'';bodyBox.value=d?.b||'';category.selectedIndex=d?d.c+1:Math.max(0,mode-2);category.options[0].text="Auto";removeBtn.hidden=!d;editor.showModal();nameBox.focus()}
 editor.addEventListener('close',()=>{const target=lastCardId?[...grid.querySelectorAll('article')].find(el=>el.dataset.id===lastCardId):null;lastCardId=null;if(target)target.focus();else if(getComputedStyle(side).display!=='none')newBtn.focus();else menu.focus()})
@@ -438,8 +438,7 @@ let w=wave.width=wave.clientWidth*2,h=wave.height=wave.clientHeight*2,c=wave.get
 for(let j=0;j<96;j++){let p=j/96;c.fillStyle='rgba(255,'+Math.floor(75+85*p)+',56,'+(.2+.58*p)+')'
 for(let x=0;x<w;x+=6){let u=x/w,r=Math.abs(u-.5)*2,y=h*(.52+.16*Math.sin(u*10+p*2.9)+.17*Math.cos(u*6.3+p*3)+.09*Math.sin(16*u-p*3));c.globalAlpha=.06+.94*r*r;c.fillRect(x,y,2,2);if(Math.random()<.14){c.globalAlpha*=.75;c.fillRect(x,y+(Math.random()-.5)*h*.55,2,2)}}}}
 new ResizeObserver(draw).observe(wave)
-</script>
-<!--ISC License
+</script><!--ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors
 
