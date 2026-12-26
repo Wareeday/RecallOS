@@ -196,5 +196,32 @@ const open=async(p)=>{p.on('pageerror',console.log);p.setDefaultTimeout(2000);aw
   assert(grid.includes('Note Gamma')&&!grid.includes('Note Alpha')&&grid.includes('Note Beta'),'stale delete keeps unrelated additions');
   await c.reload();await c.click('#nav button:nth-child(2)');grid=await c.innerText('#grid');
   assert(grid.includes('Note Beta')&&grid.includes('Note Gamma')&&!grid.includes('Note Alpha'),'merged state persists');
+
+  // Legacy notes without an id that share text and time stay separate notes, also when two tabs save.
+  const twins=await b.newContext(),t1=await twins.newPage(),t2=await twins.newPage();
+  const stored=()=>t1.evaluate(()=>JSON.parse(localStorage.recallOS)),time=1700000000000;
+  await open(t1);
+  await t1.evaluate(notes=>localStorage.recallOS=JSON.stringify(notes),[
+   {t:'Fictional twin',b:'Same text',c:0,time},{t:'Fictional twin',b:'Same text',c:1,time},
+   {t:'ab',b:'c',c:0,time},{t:'a',b:'bc',c:0,time},{t:'Has an id',b:'',c:0,time,id:'kept'}
+  ]);
+  await t1.reload();await open(t2);
+  await t1.click('#nav button:nth-child(2)');await t2.click('#nav button:nth-child(2)');
+  const ids=p=>p.locator('#grid article').evaluateAll(cards=>cards.map(card=>card.dataset.id));
+  assert.equal(new Set(await ids(t1)).size,5,'every note has its own id');
+  assert.deepEqual(await ids(t2),await ids(t1),'both tabs derive the same ids');
+  // The first note keeps the id that earlier versions derived.
+  assert((await ids(t1)).includes('mloyw3v28-17tgusb'));
+  // Tab 2 opens a new note before tab 1 deletes one twin, then saves from its stale list.
+  await t2.click('aside .primary');await t2.fill('#nameBox','Fictional extra');
+  await t1.locator('article',{hasText:'Fictional twin'}).nth(1).click();
+  t1.once('dialog',d=>d.accept());await t1.click('#removeBtn');
+  await t2.click('#editor .primary');
+  const saved=await stored();
+  assert.equal(saved.length,5);
+  assert(saved.some(d=>d.t==='Fictional extra'));
+  assert.equal(saved.filter(d=>d.t==='Fictional twin').length,1,'only one twin was deleted');
+  assert.equal(saved.find(d=>d.t==='Has an id').id,'kept');
+  await twins.close();
  }finally{await b.close()}
 })()
