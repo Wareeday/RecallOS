@@ -28,10 +28,18 @@ let data=JSON.parse(localStorage.recallOS||'null')||[
 let mode=0,current=-1,query='',dirty=false,known=localStorage.recallOS||'',lastCardId=null
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;'),uid=()=>Math.random().toString(36).slice(2,10)
 const hash=s=>{let h=5381;for(const c of s)h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)}
-const idOf=d=>d.id||(d.id='m'+d.time.toString(36)+'-'+hash(d.t+d.b))
 const parse=s=>{try{const v=JSON.parse(s||'null');return Array.isArray(v)?v.filter(d=>d&&typeof d.t==='string'&&typeof d.b==='string'):[]}catch{return[]}}
 const read=()=>parse(localStorage.recallOS)
-const norm=list=>list.map(d=>({...d,id:idOf(d)}))
+// Legacy notes have no id, so it is derived from their text and time. A counter tells apart notes that
+// would get the same one. It follows the list order, so every tab gives the same stored note the same id.
+function norm(list){
+ const taken=new Set(list.map(d=>d.id))
+ return list.map(d=>{
+  let id=d.id
+  if(!id){const base='m'+d.time.toString(36)+'-'+hash(d.t+d.b);id=base;for(let n=2;taken.has(id);n++)id=base+'-'+n;taken.add(id)}
+  return {...d,id}
+ })
+}
 // Three-way merge so a stale tab never overwrites notes it has not seen. Remote additions are kept,
 // remote deletions apply to notes this tab did not touch, and simultaneous edits of one note are
 // merged field by field; when both tabs changed the same field the other version is kept as a copy.
@@ -135,15 +143,15 @@ let keys=words(query),week=query.toLowerCase()==='this week',start=new Date();st
 let list=data.map((d,i)=>{let tokens=words(d.t+' '+d.b+' '+cats[d.c]);return {d,i,s:week?+(d.time>=start&&d.time<=Date.now()):(scores[i]>=0.29?scores[i]*3:0)+keys.reduce((n,k)=>n+tokens.filter(w=>w===k).length,0)}}).filter(({d,s})=>query?s:mode===2?d.f:mode<2||d.c===mode-3).sort((a,b)=>b.s-a.s||b.d.time-a.d.time)
 resultStatus.textContent=dirty||!query?'':list.length?list.length+(list.length===1?' result found':' results found'):'No memories found'
 answer.innerHTML=!dirty&&query&&list.length&&!week?'<label>Best match · '+esc(list[0].d.t)+'</label><p>'+esc(list[0].d.b)+'</p>':''
-grid.innerHTML=dirty?'<p>Press Enter to search.</p>':list.slice(0,view.hidden?Infinity:6).map(({d,i})=>`<article tabindex="0" data-id="${esc(idOf(d))}" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();edit(${i})}" onclick="edit(${i})"><div class=row>${icons[types[d.c]].replace('<svg','<svg style="color:'+colors[d.c]+'"')}${age(d.time)}<button aria-label="Toggle favorite" style="color:${d.f?'#ffac55':''}" onclick="event.stopPropagation();data[${i}].f=!data[${i}].f;persist();render()">${icons.star.replace('fill="none"',d.f?'fill="currentColor"':'fill="none"')}</button></div><h3>${esc(d.t)}</h3><p>${esc(d.b)}</p><label><i style="background:${colors[d.c]}"></i> ${cats[d.c]}</label></article>`).join('')||'<p>No memories found.</p>'
+grid.innerHTML=dirty?'<p>Press Enter to search.</p>':list.slice(0,view.hidden?Infinity:6).map(({d,i})=>`<article tabindex="0" data-id="${esc(d.id)}" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();edit(${i})}" onclick="edit(${i})"><div class=row>${icons[types[d.c]].replace('<svg','<svg style="color:'+colors[d.c]+'"')}${age(d.time)}<button aria-label="Toggle favorite" style="color:${d.f?'#ffac55':''}" onclick="event.stopPropagation();data[${i}].f=!data[${i}].f;persist();render()">${icons.star.replace('fill="none"',d.f?'fill="currentColor"':'fill="none"')}</button></div><h3>${esc(d.t)}</h3><p>${esc(d.b)}</p><label><i style="background:${colors[d.c]}"></i> ${cats[d.c]}</label></article>`).join('')||'<p>No memories found.</p>'
 }
-function edit(i=-1){current=i;let d=data[i];lastCardId=d?idOf(d):null;closeSide();title.textContent=d?'Edit memory':'New memory';nameBox.value=d?.t||'';bodyBox.value=d?.b||'';category.selectedIndex=d?.c??Math.max(0,mode-3);removeBtn.hidden=!d;editor.showModal();nameBox.focus()}
+function edit(i=-1){current=i;let d=data[i];lastCardId=d?d.id:null;closeSide();title.textContent=d?'Edit memory':'New memory';nameBox.value=d?.t||'';bodyBox.value=d?.b||'';category.selectedIndex=d?.c??Math.max(0,mode-3);removeBtn.hidden=!d;editor.showModal();nameBox.focus()}
 editor.addEventListener('close',()=>{const target=lastCardId?[...grid.querySelectorAll('article')].find(el=>el.dataset.id===lastCardId):null;lastCardId=null;if(target)target.focus();else if(getComputedStyle(side).display!=='none')newBtn.focus();else menu.focus()})
 function save(){let t=nameBox.value.trim(),b=bodyBox.value.trim();if(!t&&!b)return nameBox.focus();const previous=data[current]??{id:uid(),time:Date.now(),f:false};let d={...previous,t:t||b.slice(0,50),c:category.selectedIndex,b},before=data.slice();if(current<0)data.unshift(d);else data[current]=d;if(!persist()){data=before;return}editor.close();stopAI();go(0)}
 function erase(){if(confirm('Delete this memory?')){let before=data.slice();data.splice(current,1);if(!persist()){data=before;return}editor.close();stopAI();if(query)searchFor(query);else render()}}
 function clearDemo(){stopAI();let before=data;data=data.filter(d=>!d.demo);if(!persist()){data=before;return}settings.close();go(0)}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)]));a.download='RecallOS.json';a.click()}
-render()
+data=norm(data);render()
 function draw(){
 let w=wave.width=wave.clientWidth*2,h=wave.height=wave.clientHeight*2,c=wave.getContext('2d')
 for(let j=0;j<96;j++){let p=j/96;c.fillStyle='rgba(255,'+Math.floor(75+85*p)+',56,'+(.2+.58*p)+')'
