@@ -179,6 +179,25 @@ const open=async(p)=>{p.on('pageerror',console.log);p.setDefaultTimeout(2000);aw
   assert((await card('Today sample').innerText()).includes('Just now'),'a note dated now still reads Just now');
   await dated.close();
 
+  // Quotes and markup in legacy or imported note ids must not break the card attribute.
+  {
+   const quoting=await b.newPage();
+   const quoted={id:`fixture-"double"'single'<tag>&`,t:'Quoted identifier',b:'A fictional note with a quoted id.',c:0,time:1700000000000};
+   await quoting.addInitScript(note=>localStorage.setItem('recallOS',JSON.stringify([note])),quoted);
+   await open(quoting);
+   const card=quoting.locator('article');
+   assert.equal(await card.count(),1);
+   assert.equal(await card.getAttribute('data-id'),quoted.id,'quotes and markup in note ids stay inside the attribute');
+   assert.deepStrictEqual(await card.evaluate(el=>Array.from(el.attributes).map(attribute=>attribute.name).sort()),['data-id','onclick','onkeydown','tabindex']);
+   assert.equal(await quoting.locator('tag').count(),0,'a note id cannot create markup in the card');
+   assert.equal((await card.locator('h3').textContent()).trim(),quoted.t);
+   await card.click();
+   assert.equal(await quoting.evaluate(()=>editor.open),true);
+   await quoting.keyboard.press('Escape');
+   assert.equal(await quoting.evaluate(()=>document.activeElement?.dataset?.id),quoted.id,'focus returns to the card with the quoted id');
+   await quoting.close();
+  }
+
   // Two tabs share one profile. Keep B's editor open while A saves so B writes from a stale snapshot.
   let ctx=await b.newContext(),a=await ctx.newPage(),c=await ctx.newPage();
   await open(a);await open(c);
