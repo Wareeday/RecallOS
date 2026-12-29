@@ -301,7 +301,7 @@ let data=JSON.parse(localStorage.recallOS||'null')||[
 ['Creative rituals','Try ten minutes of free writing before opening email each morning.',2,4600]
 ].map(([t,b,c,m],i)=>({id:'demo'+i,t,b,c,time:now-m*60000,f:i===1,demo:true}))
 let mode=0,current=-1,query='',dirty=false,known=localStorage.recallOS||'',lastCardId=null
-const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;'),uid=()=>Math.random().toString(36).slice(2,10)
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;'),uid=()=>Math.random().toString(36).slice(2,10)
 const hash=s=>{let h=5381;for(const c of s)h=(h*33^c.charCodeAt(0))>>>0;return h.toString(36)}
 const idOf=d=>d.id||(d.id='m'+d.time.toString(36)+'-'+hash(d.t+d.b))
 const parse=s=>{try{const v=JSON.parse(s||'null');return Array.isArray(v)?v.filter(d=>d&&typeof d.t==='string'&&typeof d.b==='string'):[]}catch{return[]}}
