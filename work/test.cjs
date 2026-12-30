@@ -3,6 +3,21 @@ const open=async(p)=>{p.on('pageerror',console.log);p.setDefaultTimeout(2000);aw
 (async()=>{
  let b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
  try{
+  // Search and icon-only actions have accessible names on desktop and mobile.
+  for(const width of [1280,375]){
+   const accessible=await b.newPage({viewport:{width,height:760}});
+   await open(accessible);
+   assert.equal(await accessible.getByRole('textbox',{name:'Search memories',exact:true}).count(),1);
+   assert.equal(await accessible.getByRole('button',{name:'Search',exact:true}).count(),1);
+   if(width<800)await accessible.getByRole('button',{name:'Open navigation',exact:true}).click();
+   await accessible.getByRole('button',{name:'New memory',exact:true}).click();
+   const close=accessible.getByRole('button',{name:'Close editor',exact:true});
+   assert.equal(await close.count(),1);
+   await close.click();
+   assert.equal(await accessible.locator('#editor').isVisible(),false);
+   await accessible.close();
+  }
+
   // Auto must still work when Work is much larger than the other collections.
   for(const width of [1280,375]){
    const auto=await b.newPage({viewport:{width,height:760}});

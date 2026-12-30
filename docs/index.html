@@ -159,7 +159,7 @@
   <path d="M22 4h-4" />
   <circle cx="4" cy="20" r="2" />
 </svg>
-<input id=q placeholder="Ask anything about your memories…" required><kbd>⌘ K</kbd><button class=primary aria-label=Search><!-- @license lucide-static v1.91.0 - ISC -->
+<input id=q aria-label="Search memories" placeholder="Ask anything about your memories…" required><kbd>⌘ K</kbd><button class=primary aria-label=Search><!-- @license lucide-static v1.91.0 - ISC -->
 <svg
   class="lucide lucide-arrow-up"
   xmlns="http://www.w3.org/2000/svg"
@@ -272,7 +272,7 @@
   <path d="m12 5 7 7-7 7" />
 </svg>
 </button></div><div id=grid></div></div></main>
-<dialog id=editor><div class=row><h2 id=title></h2><button onclick="editor.close()"><!-- @license lucide-static v1.91.0 - ISC -->
+<dialog id=editor><div class=row><h2 id=title></h2><button aria-label="Close editor" onclick="editor.close()"><!-- @license lucide-static v1.91.0 - ISC -->
 <svg
   class="lucide lucide-x"
   xmlns="http://www.w3.org/2000/svg"
@@ -438,7 +438,8 @@ let w=wave.width=wave.clientWidth*2,h=wave.height=wave.clientHeight*2,c=wave.get
 for(let j=0;j<96;j++){let p=j/96;c.fillStyle='rgba(255,'+Math.floor(75+85*p)+',56,'+(.2+.58*p)+')'
 for(let x=0;x<w;x+=6){let u=x/w,r=Math.abs(u-.5)*2,y=h*(.52+.16*Math.sin(u*10+p*2.9)+.17*Math.cos(u*6.3+p*3)+.09*Math.sin(16*u-p*3));c.globalAlpha=.06+.94*r*r;c.fillRect(x,y,2,2);if(Math.random()<.14){c.globalAlpha*=.75;c.fillRect(x,y+(Math.random()-.5)*h*.55,2,2)}}}}
 new ResizeObserver(draw).observe(wave)
-</script><!--ISC License
+</script>
+<!--ISC License
 
 Copyright (c) 2026 Lucide Icons and Contributors
 
