@@ -93,7 +93,9 @@ function semantic(){
 }
 upload.onchange=async()=>{
  try{
- const arr=JSON.parse(await upload.files[0].text())
+ const backup=JSON.parse(await upload.files[0].text())
+ // Backups before version 1 were plain arrays.
+ const arr=Array.isArray(backup)?backup:backup?.version===1?backup.memories:null
  if(!Array.isArray(arr)||!arr.every(d=>d&&typeof d.t==='string'&&typeof d.b==='string'&&Number.isInteger(d.c)&&cats[d.c]&&Number.isFinite(d.time)))throw Error()
  const importKey=({t,b,c,time})=>JSON.stringify([t,b,c,time])
  const seen=new Set(data.map(importKey)),added=[]
@@ -142,7 +144,7 @@ editor.addEventListener('close',()=>{const target=lastCardId?[...grid.querySelec
 function save(){let t=nameBox.value.trim(),b=bodyBox.value.trim();if(!t&&!b)return nameBox.focus();const previous=data[current]??{id:uid(),time:Date.now(),f:false};let d={...previous,t:t||b.slice(0,50),c:category.selectedIndex,b},before=data.slice();if(current<0)data.unshift(d);else data[current]=d;if(!persist()){data=before;return}editor.close();stopAI();go(0)}
 function erase(){if(confirm('Delete this memory?')){let before=data.slice();data.splice(current,1);if(!persist()){data=before;return}editor.close();stopAI();if(query)searchFor(query);else render()}}
 function clearDemo(){stopAI();let before=data;data=data.filter(d=>!d.demo);if(!persist()){data=before;return}settings.close();go(0)}
-function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)]));a.download='RecallOS.json';a.click()}
+function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,memories:data},null,2)]));a.download='RecallOS.json';a.click()}
 render()
 function draw(){
 let w=wave.width=wave.clientWidth*2,h=wave.height=wave.clientHeight*2,c=wave.getContext('2d')

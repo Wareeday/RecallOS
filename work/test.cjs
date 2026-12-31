@@ -38,9 +38,9 @@ const open=async(p)=>{p.on('pageerror',console.log);p.setDefaultTimeout(2000);aw
    const original={t:'Weekly check-in',b:'Review the sample notes.',c:0,time:1700000000000};
    const later={...original,time:1700000001000},differentCategory={...original,c:1};
    const backup=[original,later,differentCategory,original];
-   async function importBackup(){
+   async function importBackup(payload=backup){
     const message=imported.waitForEvent('dialog').then(async dialog=>{const text=dialog.message();await dialog.accept();return text});
-    await imported.setInputFiles('#upload',{name:'fictional-memories.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+    await imported.setInputFiles('#upload',{name:'fictional-memories.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
     return message;
    }
    const firstSummary=await importBackup();
@@ -50,6 +50,16 @@ const open=async(p)=>{p.on('pageerror',console.log);p.setDefaultTimeout(2000);aw
    assert.equal(await importBackup(),'0 memories imported · 4 duplicates skipped');
    await imported.reload();
    assert.deepStrictEqual(await importedKeys(),[[0,original.time],[0,later.time],[1,original.time]],'reimport skips exact duplicates and keeps all distinct notes');
+   const download=imported.waitForEvent('download');
+   await imported.evaluate(()=>backup());
+   const exported=JSON.parse(await require('node:fs/promises').readFile(await (await download).path(),'utf8'));
+   assert.equal(exported.version,1);
+   assert.deepStrictEqual(exported.memories,await imported.evaluate(()=>data));
+   const future={...original,t:'Future format'};
+   const before=await imported.evaluate(()=>localStorage.recallOS);
+   assert.match(await importBackup({version:2,memories:[future]}),/Could not import/);
+   assert.equal(await imported.evaluate(()=>localStorage.recallOS),before);
+   assert.equal(await importBackup({version:1,memories:[future]}),'1 memory imported · 0 duplicates skipped');
    await imported.close();
   }
 
